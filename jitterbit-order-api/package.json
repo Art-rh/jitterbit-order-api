@@ -1,0 +1,20 @@
+{
+  "name": "jitterbit-order-api",
+  "version": "1.0.0",
+  "description": "API RESTful para gerenciamento de pedidos - Desafio técnico Jitterbit",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "keywords": ["api", "orders", "jitterbit", "express", "sqlite"],
+  "author": "Arthur Rangel (https://github.com/Art-rh)",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "sql.js": "^1.14.1",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
+  }
+}
