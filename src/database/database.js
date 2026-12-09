@@ -1,15 +1,16 @@
 const initSqlJs = require("sql.js");
 const path = require("path");
 const fs = require("fs");
+const { sqlitePath } = require("../config/env");
 
-const DB_PATH = path.join(__dirname, "../../data/orders.db");
+const DB_PATH = sqlitePath;
 let db = null;
 
 // Inicializa o SQLite e cria as tabelas se não existirem
 async function initDatabase() {
   const SQL = await initSqlJs();
 
-  // Cria o diretório data/ caso seja a primeira execução
+  // Garante o diretório do arquivo na primeira execução
   const dataDir = path.dirname(DB_PATH);
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
