@@ -1,4 +1,6 @@
+const path = require("path");
 const swaggerJsdoc = require("swagger-jsdoc");
+const { port } = require("./env");
 
 const swaggerSpec = swaggerJsdoc({
   definition: {
@@ -7,7 +9,7 @@ const swaggerSpec = swaggerJsdoc({
       title: "API de Gerenciamento de Pedidos",
       version: "1.0.0",
       description:
-        "API RESTful para criação, leitura, atualização e exclusão de pedidos. Desafio técnico — Jitterbit Professional Services.",
+        "CRUD de pedidos. O corpo entra em português e é gravado em inglês. A conta de demonstração vem de DEMO_USERNAME e DEMO_PASSWORD.",
       contact: {
         name: "Arthur Rangel",
         url: "https://github.com/Art-rh",
@@ -15,7 +17,7 @@ const swaggerSpec = swaggerJsdoc({
     },
     servers: [
       {
-        url: "http://localhost:3000",
+        url: `http://localhost:${port}`,
         description: "Servidor local",
       },
     ],
@@ -29,7 +31,7 @@ const swaggerSpec = swaggerJsdoc({
       },
     },
   },
-  apis: ["./src/routes/*.js"],
+  apis: [path.join(__dirname, "../routes/*.js")],
 });
 
 module.exports = swaggerSpec;

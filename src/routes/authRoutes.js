@@ -1,12 +1,14 @@
 const express = require("express");
 const router = express.Router();
 const { generateToken } = require("../middlewares/auth");
+const { demoUsername, demoPassword } = require("../config/env");
 
 /**
  * @swagger
  * /auth/login:
  *   post:
  *     summary: Gera um token JWT para autenticação
+ *     description: Compara usuário e senha com DEMO_USERNAME e DEMO_PASSWORD. O arquivo .env.example traz uma conta de demonstração.
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -33,9 +35,14 @@ const { generateToken } = require("../middlewares/auth");
 router.post("/auth/login", (req, res) => {
   const { username, password } = req.body;
 
-  // Autenticação básica para demonstração
-  // Em produção isso seria validado contra o banco com hash de senha
-  if (username === "admin" && password === "admin123") {
+  // Conta única de demonstração, lida do ambiente. Não há tabela de usuários.
+  const valid =
+    typeof username === "string" &&
+    typeof password === "string" &&
+    username === demoUsername &&
+    password === demoPassword;
+
+  if (valid) {
     const token = generateToken({ username, role: "admin" });
 
     return res.status(200).json({

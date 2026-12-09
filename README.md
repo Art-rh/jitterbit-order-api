@@ -1,70 +1,85 @@
-# 📦 Order Management API
+# Order Management API
 
-API RESTful para gerenciamento de pedidos, desenvolvida em **Node.js** com **Express**.  
-Inclui CRUD completo, autenticação JWT, transformação automática de dados e documentação interativa via Swagger.
+API HTTP para pedidos. O cliente envia o corpo em português (`numeroPedido`, `valorTotal`, `items`) e a API grava em inglês (`orderId`, `value`, `items`). Os endpoints de pedido exigem JWT. A especificação interativa fica em `/api-docs`.
 
-> Desafio técnico — Jitterbit Professional Services
+Projeto de desafio técnico (Jitterbit Professional Services).
 
----
+## Stack
 
-## Pré-requisitos
+Node.js 18+ e Express 5. O banco é um arquivo SQLite via [sql.js](https://github.com/sql-js/sql.js), sem servidor de banco e sem binário nativo. O JWT sai do `jsonwebtoken`. O OpenAPI é gerado com `swagger-jsdoc` e servido com `swagger-ui-express`.
 
-- [Node.js](https://nodejs.org/) v18 ou superior
-- npm (vem junto com o Node)
-
----
-
-## Tecnologias
-
-| Tecnologia | Descrição |
-|---|---|
-| **Node.js + Express** | Servidor HTTP e rotas |
-| **SQLite (sql.js)** | Banco relacional embutido — não precisa instalar nada |
-| **jsonwebtoken** | Autenticação JWT |
-| **swagger-jsdoc + swagger-ui-express** | Documentação interativa da API |
-
----
+Na subida, o processo abre (ou cria) o SQLite, garante as tabelas `Order` e `Items` e sobe o HTTP. O controller valida o corpo, `src/utils/mapper.js` converte os campos e o model grava pedido e itens na mesma transação.
 
 ## Como rodar
 
 ```bash
-# Clone o repositório
 git clone https://github.com/Art-rh/jitterbit-order-api.git
 cd jitterbit-order-api
-
-# Instale as dependências
 npm install
-
-# Inicie o servidor
 npm start
 ```
 
-O servidor sobe em **http://localhost:3000** e a documentação Swagger fica em **http://localhost:3000/api-docs**.
+Sobe em http://localhost:3000. Swagger em http://localhost:3000/api-docs.
 
----
+`npm run dev` reinicia o processo ao salvar um arquivo. `npm test` roda a suíte em `test/` (Node test runner, sem dependência extra).
+
+Na primeira execução o arquivo nasce em `data/orders.db`. Esse diretório fica fora do Git.
+
+Sem um `.env`, fora de produção, a API lê `.env.example` e avisa no log. Para trocar porta, segredo ou a conta de demonstração:
+
+```bash
+cp .env.example .env
+```
+
+Com `NODE_ENV=production` a API não sobe se `JWT_SECRET`, `DEMO_USERNAME` ou `DEMO_PASSWORD` faltarem, e recusa o segredo de exemplo.
 
 ## Variáveis de ambiente
 
-| Variável | Padrão | Descrição |
-|----------|--------|-----------|
-| `PORT` | `3000` | Porta do servidor |
-| `JWT_SECRET` | `jitterbit-api-secret-key-2024` | Chave secreta para assinar os tokens JWT |
+| Variável | Em produção | Desenvolvimento | Descrição |
+|---|---|---|---|
+| `PORT` | opcional | `3000` | Porta HTTP |
+| `JWT_SECRET` | obrigatório | valor de `.env.example` | Segredo que assina o JWT. Não reutilize o valor de exemplo |
+| `DEMO_USERNAME` | obrigatório | `admin` | Usuário da conta de demonstração |
+| `DEMO_PASSWORD` | obrigatório | `admin123` | Senha da conta de demonstração |
+| `SQLITE_PATH` | opcional | `data/orders.db` | Caminho do arquivo SQLite |
+| `NODE_ENV` | `production` | `development` | `production` desliga a leitura de `.env.example` |
 
-Existe um arquivo `.env.example` na raiz do projeto como referência.
+Não há tabela de usuários. O login compara com `DEMO_USERNAME` e `DEMO_PASSWORD`. É uma conta de demonstração, sem hash e sem cadastro.
 
----
+## Endpoints
 
-## Autenticação (JWT)
+Contrato, schemas e o botão de experimentar ficam em http://localhost:3000/api-docs. `GET /` devolve a mesma lista em JSON.
 
-Todos os endpoints de pedidos são protegidos. Para usar a API, primeiro gere um token no endpoint de login:
+| Método | Rota | Auth | Descrição |
+|---|---|---|---|
+| `POST` | `/auth/login` | não | Devolve um JWT válido por 24h |
+| `POST` | `/order` | Bearer | Cria pedido |
+| `GET` | `/order/list` | Bearer | Lista pedidos, mais recente primeiro |
+| `GET` | `/order/:orderId` | Bearer | Busca um pedido |
+| `PUT` | `/order/:orderId` | Bearer | Atualiza o pedido e substitui os itens |
+| `DELETE` | `/order/:orderId` | Bearer | Remove o pedido e os itens |
+
+| Código | Quando |
+|---|---|
+| `200` | Leitura, atualização, exclusão ou login |
+| `201` | Pedido criado |
+| `400` | Campo obrigatório ausente, ou `items` vazio |
+| `401` | Sem token, ou usuário e senha diferentes do ambiente |
+| `403` | Token inválido ou expirado |
+| `404` | Pedido não existe |
+| `409` | Já existe pedido com esse `numeroPedido` |
+| `500` | Erro inesperado |
+
+## Exemplo
+
+Os valores abaixo são a conta de `.env.example`. Se você mudou `DEMO_USERNAME` ou `DEMO_PASSWORD`, use os seus.
 
 ```bash
-curl -X POST http://localhost:3000/auth/login \
+curl -s -X POST http://localhost:3000/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "admin123"}'
+  -d '{"username":"admin","password":"admin123"}'
 ```
 
-Resposta:
 ```json
 {
   "message": "Login realizado com sucesso!",
@@ -72,30 +87,6 @@ Resposta:
   "expiresIn": "24h"
 }
 ```
-
-Depois, inclua o token em todas as requisições:
-```
-Authorization: Bearer <seu_token>
-```
-
----
-
-## Endpoints
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| `POST` | `/auth/login` | Gera um token JWT |
-| `POST` | `/order` | Cria um novo pedido |
-| `GET` | `/order/:orderId` | Busca um pedido pelo número |
-| `GET` | `/order/list` | Lista todos os pedidos |
-| `PUT` | `/order/:orderId` | Atualiza um pedido existente |
-| `DELETE` | `/order/:orderId` | Remove um pedido |
-
----
-
-## Exemplos de uso
-
-### Criar pedido
 
 ```bash
 curl -X POST http://localhost:3000/order \
@@ -106,16 +97,11 @@ curl -X POST http://localhost:3000/order \
     "valorTotal": 10000,
     "dataCriacao": "2023-07-19T12:24:11.5299601+00:00",
     "items": [
-      {
-        "idItem": "2434",
-        "quantidadeItem": 1,
-        "valorItem": 1000
-      }
+      { "idItem": "2434", "quantidadeItem": 1, "valorItem": 1000 }
     ]
   }'
 ```
 
-Resposta `201 Created`:
 ```json
 {
   "message": "Pedido criado com sucesso!",
@@ -124,137 +110,47 @@ Resposta `201 Created`:
     "value": 10000,
     "creationDate": "2023-07-19T12:24:11.529Z",
     "items": [
-      {
-        "productId": 2434,
-        "quantity": 1,
-        "price": 1000
-      }
+      { "productId": 2434, "quantity": 1, "price": 1000 }
     ]
   }
 }
 ```
 
-### Buscar pedido
+## Mapeamento
 
-```bash
-curl http://localhost:3000/order/v10089015vdb-01 \
-  -H "Authorization: Bearer <seu_token>"
-```
-
-### Listar todos
-
-```bash
-curl http://localhost:3000/order/list \
-  -H "Authorization: Bearer <seu_token>"
-```
-
-### Atualizar pedido
-
-```bash
-curl -X PUT http://localhost:3000/order/v10089015vdb-01 \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <seu_token>" \
-  -d '{
-    "valorTotal": 20000,
-    "dataCriacao": "2023-07-20T10:00:00+00:00",
-    "items": [
-      {
-        "idItem": "2434",
-        "quantidadeItem": 2,
-        "valorItem": 10000
-      }
-    ]
-  }'
-```
-
-### Deletar pedido
-
-```bash
-curl -X DELETE http://localhost:3000/order/v10089015vdb-01 \
-  -H "Authorization: Bearer <seu_token>"
-```
-
----
-
-## Transformação de dados (Mapping)
-
-A API recebe os campos em PT-BR no request e converte automaticamente para EN antes de persistir:
-
-| Entrada (PT-BR) | Banco (EN) | Tipo |
-|------------------|------------|------|
+| Request (PT-BR) | Gravado (EN) | Tipo |
+|---|---|---|
 | `numeroPedido` | `orderId` | string |
 | `valorTotal` | `value` | number |
-| `dataCriacao` | `creationDate` | ISO 8601 |
+| `dataCriacao` | `creationDate` | ISO 8601 em UTC |
 | `idItem` | `productId` | integer |
 | `quantidadeItem` | `quantity` | integer |
 | `valorItem` | `price` | number |
 
-A data é normalizada para UTC no formato ISO 8601 (`2023-07-19T12:24:11.529Z`).
+`dataCriacao` passa por `Date` e sai como `2023-07-19T12:24:11.529Z`.
 
----
+### Tabelas
 
-## Banco de dados
+`Order`: `orderId` TEXT (PK), `value` REAL, `creationDate` TEXT.
 
-Utiliza **SQLite** via [sql.js](https://github.com/sql-js/sql.js) — roda 100% em JavaScript, sem binários nativos nem instalação de banco externo. O arquivo é criado automaticamente em `data/orders.db` na primeira execução.
+`Items`: `id` INTEGER (PK), `orderId` TEXT (FK), `productId` INTEGER, `quantity` INTEGER, `price` REAL.
 
-### Tabela: Order
-
-| Coluna | Tipo | Descrição |
-|--------|------|-----------|
-| `orderId` | TEXT (PK) | Número do pedido |
-| `value` | REAL | Valor total |
-| `creationDate` | TEXT | Data de criação em ISO 8601 |
-
-### Tabela: Items
-
-| Coluna | Tipo | Descrição |
-|--------|------|-----------|
-| `id` | INTEGER (PK) | Auto incremento |
-| `orderId` | TEXT (FK → Order) | Referência ao pedido |
-| `productId` | INTEGER | ID do produto |
-| `quantity` | INTEGER | Quantidade |
-| `price` | REAL | Preço unitário |
-
----
-
-## Estrutura do projeto
+## Layout
 
 ```
-├── index.js                       # Inicializa o banco e sobe o servidor
-├── package.json
-├── .env.example                   # Variáveis de ambiente
-├── .gitignore
-├── README.md
-└── src/
-    ├── app.js                     # Setup do Express, middlewares e rotas
-    ├── config/
-    │   └── swagger.js             # Configuração do Swagger/OpenAPI
-    ├── controllers/
-    │   └── orderController.js     # Lógica dos endpoints
-    ├── database/
-    │   └── database.js            # Conexão SQLite e criação das tabelas
-    ├── middlewares/
-    │   └── auth.js                # Validação e geração de tokens JWT
-    ├── models/
-    │   └── orderModel.js          # Queries no banco (CRUD)
-    ├── routes/
-    │   ├── authRoutes.js          # POST /auth/login
-    │   └── orderRoutes.js         # CRUD /order (com anotações Swagger)
-    └── utils/
-        └── mapper.js              # Conversão dos campos PT-BR → EN
+index.js                  sobe o banco e o HTTP
+src/app.js                Express, Swagger e rotas
+src/config/env.js         .env, .env.example e validação
+src/config/swagger.js     OpenAPI
+src/routes                POST /auth/login e CRUD /order
+src/controllers           validação e status HTTP
+src/models                SQL
+src/database              sql.js e o arquivo SQLite
+src/middlewares/auth.js   assina e valida o JWT
+src/utils/mapper.js       PT-BR → EN
+test/                     suíte da API
 ```
 
----
+## Licença
 
-## Códigos HTTP
-
-| Código | Significado | Quando |
-|--------|-------------|--------|
-| `200` | OK | Operação realizada com sucesso |
-| `201` | Created | Pedido criado |
-| `400` | Bad Request | Campos obrigatórios ausentes ou formato inválido |
-| `401` | Unauthorized | Token não enviado no header |
-| `403` | Forbidden | Token inválido ou expirado |
-| `404` | Not Found | Pedido não existe |
-| `409` | Conflict | Já existe pedido com esse ID |
-| `500` | Internal Server Error | Erro inesperado |
+MIT.
